@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Job_Suggest</title>
+  </head>
+  <body>
+    <h2>Job Suggest</h2>
+
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <!-- ACTION BUTTONS -->
+      <button
+        type="button"
+        class="action"
+        name="action"
+        value="scrape"
+        onclick="show_selection('scrape')"
+      >
+        Scrape and Save
+      </button>
+
+      <button
+        type="button"
+        class="action"
+        name="action"
+        value="both"
+        onclick="show_selection('both')"
+      >
+        Scrape and Suggest
+      </button>
+
+      <button
+        type="button"
+        class="action"
+        name="action"
+        value="suggest"
+        onclick="show_selection('suggest')"
+      >
+        Suggest
+      </button>
+
+      <hr />
+      <div id="scrap" style="display: none">
+        <!-- SCRAPE FIELDS -->
+        <h3>Scraping Options</h3>
+
+        <label>Keyword</label>
+        <input type="text" name="key" placeholder="Jobs" />
+
+        <br /><br />
+
+        <label>Location</label>
+        <input type="text" name="loc" placeholder="India" />
+
+        <br /><br />
+
+        <label>Pages</label>
+        <input type="number" name="pgs" placeholder="2" />
+        <hr />
+        <button type="submit">Start</button>
+      </div>
+
+      <div id="sugg" style="display: none">
+        <!-- SUGGESTION FIELDS -->
+        <h3>Job Suggestion</h3>
+
+        <label>Attach Resume (PDF)</label>
+        <input type="file" name="resume" />
+
+        <br /><br />
+
+        <label>Additional Query</label>
+        <input type="text" name="query" />
+        <hr />
+        <button type="submit">Suggest</button>
+      </div>
+    </form>
+
+    <script>
+      function show_selection(selected) {
+        document.getElementById("scrap").style.display = "none";
+        document.getElementById("sugg").style.display = "none";
+
+        // let selected = document.getElementsByClassName("action").value;
+        if (selected == "scrape") {
+          event.preventDefault();
+          show_Scrap();
+        } else if (selected == "suggest") {
+          event.preventDefault();
+          show_Suggest();
+        } else if (selected == "both") {
+          event.preventDefault();
+          show_Both();
+        }
+      }
+      function show_Scrap() {
+        document.getElementById("scrap").style.display = "block";
+      }
+      function show_Suggest() {
+        document.getElementById("sugg").style.display = "block";
+      }
+      function show_Both() {
+        show_Scrap();
+        show_Suggest();
+      }
+    </script>
+
+    {% if result %}
+    <div style="margin-top: 20px; padding: 10px; border: 1px solid #ccc">
+      <h3>AI Response:</h3>
+      <textarea rows="15" cols="80" readonly>{{ result }}</textarea>
+    </div>
+    {% endif %}
+
+    <script></script>
+  </body>
+</html>
