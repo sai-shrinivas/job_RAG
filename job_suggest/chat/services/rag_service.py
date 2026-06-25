@@ -1,6 +1,9 @@
 import os
 import psycopg
+from dotenv import load_dotenv
 from sentence_transformers import SentenceTransformer
+
+load_dotenv()
 
 from ..backend.Database import create_table
 from ..backend.main import run_scraper, run_suggest

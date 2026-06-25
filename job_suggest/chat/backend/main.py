@@ -18,9 +18,9 @@ load_dotenv()
 
 def run_scraper(conn, cursor, model,key,loc,pgs) -> None:
     """Crawl job boards and insert fresh listings into the DB."""
-    keyword=key.strip() or "Jobs"
-    location=loc.strip() or "India"
-    pages=pgs.strip()
+    keyword = (key.strip() if key else "") or "Jobs"
+    location = (loc.strip() if loc else "") or "India"
+    pages = (pgs.strip() if pgs else "")
     # keyword  = input("Search keyword (default 'Jobs'): ").strip() or "Jobs"
     # location = input("Location (default 'India'): ").strip() or "India"
     # pages    = input("Pages per site (default 2): ").strip()
@@ -38,27 +38,42 @@ def run_scraper(conn, cursor, model,key,loc,pgs) -> None:
 
 
 
-def run_suggest(conn, cursor, model,resume_path, query=None,save_dump= True) -> None:
+def run_suggest(conn, cursor, model, resume_path, query=None, save_dump=True) -> None:
     """Extract resume, query DB, and suggest jobs via LLM."""
-    # path = input("\nEnter Resume PDF Path: ").strip()
+    import tempfile, os
+
     DEFAULT_DUMP_DIR = "similar_jobs_dumps"
-    path=resume_path.strip()
-    resume_dict = extract_return(path=path)
+
+    # resume_path may be a Django InMemoryUploadedFile or a plain string path
+    if hasattr(resume_path, 'read'):
+        # It's a Django uploaded file object — save to a temp file
+        suffix = os.path.splitext(resume_path.name)[1] if hasattr(resume_path, 'name') else '.pdf'
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+            for chunk in resume_path.chunks():
+                tmp.write(chunk)
+            path = tmp.name
+        cleanup_tmp = True
+    else:
+        path = resume_path.strip()
+        cleanup_tmp = False
+
+    try:
+        resume_dict = extract_return(path=path)
+    finally:
+        if cleanup_tmp:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
     if not resume_dict:
-        return("\n[!] ERROR: Could not extract resume details. Check the PDF and try again.")
+        return "\n[!] ERROR: Could not extract resume details. Check the PDF and try again."
 
     resume = dict_to_text(resume_dict)
     ext_emb = get_embedding(text=resume, model=model)
-    
-    # print("\n[+] Finding matching jobs in database...")
-    similar_rows_str = get_similar(conn=conn, cursor=cursor, ext_emb=ext_emb, resume_text=resume)
-
-    if similar_rows_str == "No results found":
-        return("\n[-] No jobs found in the database. Please run 'Scrape and save' first.")
 
     dump_dir = DEFAULT_DUMP_DIR if save_dump else None
-    similar_str, ranked = get_similar(
+    result = get_similar(
         conn=conn,
         cursor=cursor,
         ext_emb=ext_emb,
@@ -66,12 +81,16 @@ def run_suggest(conn, cursor, model,resume_path, query=None,save_dump= True) -> 
         dump_dir=dump_dir,
     )
 
-    # query = input("Enter an additional query/preference (press Enter to skip): ").strip() or None
-    
-    query=query.strip() or None
+    # get_similar returns "No results found" string or (formatted_str, ranked) tuple
+    if result == "No results found":
+        return "\n[-] No jobs found in the database. Please run 'Scrape and save' first."
 
-    # print("\n[+] Generating tailored suggestions...")
-    answer = generate_content(resume=resume, similar=similar_rows_str, query=query)
+    similar_str, ranked = result
+
+    # Safely handle query — may be None or empty string
+    query = (query.strip() if query else None) or None
+
+    answer = generate_content(resume=resume, similar=similar_str, query=query)
     return answer
     
     # print("\n" + "="*60)

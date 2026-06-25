@@ -3,118 +3,314 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Job_Suggest</title>
+    <title>Job Suggest</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+      body {
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        background: #f0f4f8;
+        color: #1a202c;
+        min-height: 100vh;
+        padding: 2rem 1rem;
+      }
+
+      .container {
+        max-width: 860px;
+        margin: 0 auto;
+      }
+
+      header {
+        text-align: center;
+        margin-bottom: 2rem;
+      }
+      header h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #2d3748;
+      }
+      header p {
+        color: #718096;
+        margin-top: 0.4rem;
+        font-size: 0.95rem;
+      }
+
+      /* Mode selector */
+      .mode-tabs {
+        display: flex;
+        gap: 0.75rem;
+        justify-content: center;
+        margin-bottom: 1.5rem;
+        flex-wrap: wrap;
+      }
+      .mode-btn {
+        padding: 0.6rem 1.4rem;
+        border: 2px solid #cbd5e0;
+        border-radius: 9999px;
+        background: #fff;
+        color: #4a5568;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.18s;
+      }
+      .mode-btn:hover { border-color: #667eea; color: #667eea; }
+      .mode-btn.active {
+        background: #667eea;
+        border-color: #667eea;
+        color: #fff;
+      }
+
+      /* Card */
+      .card {
+        background: #fff;
+        border-radius: 1rem;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        padding: 1.8rem 2rem;
+        margin-bottom: 1.5rem;
+      }
+      .card h3 {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #4a5568;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 1.2rem;
+        padding-bottom: 0.6rem;
+        border-bottom: 2px solid #e2e8f0;
+      }
+
+      /* Fields */
+      .field { margin-bottom: 1.1rem; }
+      .field label {
+        display: block;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #4a5568;
+        margin-bottom: 0.35rem;
+      }
+      .field input[type="text"],
+      .field input[type="number"],
+      .field input[type="file"],
+      .field textarea {
+        width: 100%;
+        padding: 0.6rem 0.9rem;
+        border: 1.5px solid #cbd5e0;
+        border-radius: 0.5rem;
+        font-size: 0.95rem;
+        color: #2d3748;
+        background: #f7fafc;
+        transition: border-color 0.15s;
+        outline: none;
+      }
+      .field input:focus, .field textarea:focus {
+        border-color: #667eea;
+        background: #fff;
+      }
+      .field input[type="file"] { padding: 0.45rem 0.9rem; }
+
+      /* Submit */
+      .submit-btn {
+        width: 100%;
+        padding: 0.8rem;
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: #fff;
+        border: none;
+        border-radius: 0.6rem;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        margin-top: 0.5rem;
+        transition: opacity 0.18s;
+      }
+      .submit-btn:hover { opacity: 0.9; }
+      .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+      /* Spinner */
+      .spinner-wrap {
+        display: none;
+        text-align: center;
+        padding: 1.5rem;
+        color: #667eea;
+        font-weight: 600;
+      }
+      .spinner {
+        display: inline-block;
+        width: 22px; height: 22px;
+        border: 3px solid #e2e8f0;
+        border-top-color: #667eea;
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+        vertical-align: middle;
+        margin-right: 0.5rem;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      /* Results */
+      .results-section { margin-top: 0.5rem; }
+      .results-section h2 {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #2d3748;
+        margin-bottom: 1rem;
+      }
+      .result-raw {
+        background: #1a202c;
+        color: #e2e8f0;
+        border-radius: 0.7rem;
+        padding: 1.2rem 1.4rem;
+        font-family: 'Courier New', monospace;
+        font-size: 0.85rem;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 600px;
+        overflow-y: auto;
+      }
+
+      /* Section visibility */
+      .form-section { display: none; }
+      .form-section.visible { display: block; }
+
+      .hint {
+        text-align: center;
+        color: #a0aec0;
+        font-size: 0.9rem;
+        padding: 2rem 0 1rem;
+      }
+    </style>
   </head>
   <body>
-    <h2>Job Suggest</h2>
+    <div class="container">
+      <header>
+        <h1>🔍 Job Suggest</h1>
+        <p>Scrape job listings and get AI-powered recommendations tailored to your resume</p>
+      </header>
 
-    <form method="post" enctype="multipart/form-data">
-      {% csrf_token %}
+      <form method="post" enctype="multipart/form-data" id="mainForm">
+        {% csrf_token %}
+        <!-- Hidden field carries the selected action on submit -->
+        <input type="hidden" name="action" id="actionInput" value="" />
 
-      <!-- ACTION BUTTONS -->
-      <button
-        type="button"
-        class="action"
-        name="action"
-        value="scrape"
-        onclick="show_selection('scrape')"
-      >
-        Scrape and Save
-      </button>
+        <!-- Mode Tabs -->
+        <div class="mode-tabs">
+          <button type="button" class="mode-btn" data-mode="scrape" onclick="setMode('scrape')">
+            🗄️ Scrape &amp; Save
+          </button>
+          <button type="button" class="mode-btn" data-mode="both" onclick="setMode('both')">
+            ⚡ Scrape &amp; Suggest
+          </button>
+          <button type="button" class="mode-btn" data-mode="suggest" onclick="setMode('suggest')">
+            🤖 Suggest Only
+          </button>
+        </div>
 
-      <button
-        type="button"
-        class="action"
-        name="action"
-        value="both"
-        onclick="show_selection('both')"
-      >
-        Scrape and Suggest
-      </button>
+        <p class="hint" id="hintText">Select a mode above to get started</p>
 
-      <button
-        type="button"
-        class="action"
-        name="action"
-        value="suggest"
-        onclick="show_selection('suggest')"
-      >
-        Suggest
-      </button>
+        <!-- SCRAPE SECTION -->
+        <div id="scrapeSection" class="form-section">
+          <div class="card">
+            <h3>🌐 Scraping Options</h3>
+            <div class="field">
+              <label>Search Keyword</label>
+              <input type="text" name="key" placeholder="e.g. Python Developer" value="{{ request.POST.key }}" />
+            </div>
+            <div class="field">
+              <label>Location</label>
+              <input type="text" name="loc" placeholder="e.g. India" value="{{ request.POST.loc }}" />
+            </div>
+            <div class="field">
+              <label>Pages to Scrape</label>
+              <input type="number" name="pgs" placeholder="2" min="1" max="10" value="{{ request.POST.pgs }}" />
+            </div>
+          </div>
+        </div>
 
-      <hr />
-      <div id="scrap" style="display: none">
-        <!-- SCRAPE FIELDS -->
-        <h3>Scraping Options</h3>
+        <!-- SUGGEST SECTION -->
+        <div id="suggestSection" class="form-section">
+          <div class="card">
+            <h3>📄 Resume &amp; Preferences</h3>
+            <div class="field">
+              <label>Attach Resume (PDF)</label>
+              <input type="file" name="resume" accept=".pdf" />
+            </div>
+            <div class="field">
+              <label>Additional Query / Preferences <span style="font-weight:400;color:#a0aec0">(optional)</span></label>
+              <input type="text" name="query" placeholder="e.g. Prefer remote roles in data science" value="{{ request.POST.query }}" />
+            </div>
+          </div>
+        </div>
 
-        <label>Keyword</label>
-        <input type="text" name="key" placeholder="Jobs" />
+        <!-- SUBMIT BUTTON -->
+        <div id="submitWrap" style="display:none;">
+          <button type="submit" class="submit-btn" id="submitBtn" onclick="showSpinner()">
+            Run
+          </button>
+        </div>
+      </form>
 
-        <br /><br />
-
-        <label>Location</label>
-        <input type="text" name="loc" placeholder="India" />
-
-        <br /><br />
-
-        <label>Pages</label>
-        <input type="number" name="pgs" placeholder="2" />
-        <hr />
-        <button type="submit">Start</button>
+      <div class="spinner-wrap" id="spinnerWrap">
+        <span class="spinner"></span> Processing… this may take a minute
       </div>
 
-      <div id="sugg" style="display: none">
-        <!-- SUGGESTION FIELDS -->
-        <h3>Job Suggestion</h3>
-
-        <label>Attach Resume (PDF)</label>
-        <input type="file" name="resume" />
-
-        <br /><br />
-
-        <label>Additional Query</label>
-        <input type="text" name="query" />
-        <hr />
-        <button type="submit">Suggest</button>
+      <!-- ERROR -->
+      {% if error %}
+      <div class="card" style="border-left: 4px solid #fc8181;">
+        <h2 style="color:#c53030;">⚠️ Error</h2>
+        <p style="margin-top:0.5rem;color:#742a2a;">{{ error }}</p>
       </div>
-    </form>
+      {% endif %}
+
+      <!-- RESULTS -->
+      {% if result %}
+      <div class="card results-section">
+        <h2>✨ AI Job Suggestions</h2>
+        <div class="result-raw">{{ result }}</div>
+      </div>
+      {% endif %}
+    </div>
 
     <script>
-      function show_selection(selected) {
-        document.getElementById("scrap").style.display = "none";
-        document.getElementById("sugg").style.display = "none";
+      let currentMode = "{{ request.POST.action }}";
 
-        // let selected = document.getElementsByClassName("action").value;
-        if (selected == "scrape") {
-          event.preventDefault();
-          show_Scrap();
-        } else if (selected == "suggest") {
-          event.preventDefault();
-          show_Suggest();
-        } else if (selected == "both") {
-          event.preventDefault();
-          show_Both();
+      function setMode(mode) {
+        currentMode = mode;
+        document.getElementById('actionInput').value = mode;
+
+        // Toggle tab highlight
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.mode === mode);
+        });
+
+        // Hide all sections
+        document.getElementById('scrapeSection').classList.remove('visible');
+        document.getElementById('suggestSection').classList.remove('visible');
+        document.getElementById('hintText').style.display = 'none';
+
+        // Show relevant sections
+        if (mode === 'scrape') {
+          document.getElementById('scrapeSection').classList.add('visible');
+          document.getElementById('submitBtn').textContent = '🗄️ Start Scraping';
+        } else if (mode === 'suggest') {
+          document.getElementById('suggestSection').classList.add('visible');
+          document.getElementById('submitBtn').textContent = '🤖 Get Suggestions';
+        } else if (mode === 'both') {
+          document.getElementById('scrapeSection').classList.add('visible');
+          document.getElementById('suggestSection').classList.add('visible');
+          document.getElementById('submitBtn').textContent = '⚡ Scrape &amp; Suggest';
         }
+        document.getElementById('submitWrap').style.display = 'block';
       }
-      function show_Scrap() {
-        document.getElementById("scrap").style.display = "block";
+
+      function showSpinner() {
+        if (!document.getElementById('actionInput').value) return;
+        document.getElementById('submitBtn').disabled = true;
+        document.getElementById('spinnerWrap').style.display = 'block';
       }
-      function show_Suggest() {
-        document.getElementById("sugg").style.display = "block";
-      }
-      function show_Both() {
-        show_Scrap();
-        show_Suggest();
-      }
+
+      // Restore mode on page reload after POST
+      const savedMode = "{{ request.POST.action }}";
+      if (savedMode) setMode(savedMode);
     </script>
-
-    {% if result %}
-    <div style="margin-top: 20px; padding: 10px; border: 1px solid #ccc">
-      <h3>AI Response:</h3>
-      <textarea rows="15" cols="80" readonly>{{ result }}</textarea>
-    </div>
-    {% endif %}
-
-    <script></script>
   </body>
 </html>
