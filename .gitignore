@@ -1,4 +1,24 @@
-env
-__pycache__
-similar_jobs_dumps
-schema.sql
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases and generated output
+*.sqlite3
+similar_jobs_dumps/
+crawl_debug.json
+*.log
+
+# Tooling
+.pytest_cache/
+.coverage
+.vscode/
+.idea/

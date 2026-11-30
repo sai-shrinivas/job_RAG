@@ -1,316 +1,102 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Job Suggest</title>
-    <style>
-      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Suggest</title>
+  <style>
+    :root { font-family: Arial, sans-serif; color: #202938; background: #f5f7fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px 16px; }
+    main { max-width: 760px; margin: 0 auto; }
+    header { margin-bottom: 24px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    header p, .muted { color: #64748b; line-height: 1.5; }
+    .panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 22px; margin: 16px 0; }
+    .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    button, input { font: inherit; }
+    .mode { padding: 12px 8px; border: 1px solid #cbd5e1; border-radius: 7px; background: #fff; cursor: pointer; }
+    .mode.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+    label { display: block; font-weight: 600; margin: 14px 0 6px; }
+    input[type=text], input[type=number], input[type=file] { width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+    .fields { display: none; }
+    .fields.visible { display: block; }
+    .submit { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 7px; color: #fff; background: #1d4ed8; font-weight: 700; cursor: pointer; }
+    .submit:disabled { opacity: .65; cursor: wait; }
+    .notice { padding: 14px; border-radius: 7px; margin: 16px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .result { background: #eff6ff; border: 1px solid #bfdbfe; }
+    .result pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.55; margin: 8px 0 0; }
+    @media (max-width: 560px) { .modes { grid-template-columns: 1fr; } .panel { padding: 16px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Job Suggest</h1>
+    <p>Find relevant job listings and get recommendations based on your resume.</p>
+  </header>
 
-      body {
-        font-family: 'Segoe UI', system-ui, sans-serif;
-        background: #f0f4f8;
-        color: #1a202c;
-        min-height: 100vh;
-        padding: 2rem 1rem;
-      }
+  <form method="post" enctype="multipart/form-data" id="job-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" id="action" value="{{ selected_mode|default:'' }}">
+    <section class="panel">
+      <h2 style="font-size:18px;margin-top:0">Choose an action</h2>
+      <div class="modes">
+        <button type="button" class="mode" data-mode="scrape">Scrape &amp; Save</button>
+        <button type="button" class="mode" data-mode="both">Scrape &amp; Suggest</button>
+        <button type="button" class="mode" data-mode="suggest">Suggest Only</button>
+      </div>
+      <p class="muted" id="hint">Select one option to show the required fields.</p>
 
-      .container {
-        max-width: 860px;
-        margin: 0 auto;
-      }
-
-      header {
-        text-align: center;
-        margin-bottom: 2rem;
-      }
-      header h1 {
-        font-size: 2rem;
-        font-weight: 700;
-        color: #2d3748;
-      }
-      header p {
-        color: #718096;
-        margin-top: 0.4rem;
-        font-size: 0.95rem;
-      }
-
-      /* Mode selector */
-      .mode-tabs {
-        display: flex;
-        gap: 0.75rem;
-        justify-content: center;
-        margin-bottom: 1.5rem;
-        flex-wrap: wrap;
-      }
-      .mode-btn {
-        padding: 0.6rem 1.4rem;
-        border: 2px solid #cbd5e0;
-        border-radius: 9999px;
-        background: #fff;
-        color: #4a5568;
-        font-size: 0.9rem;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.18s;
-      }
-      .mode-btn:hover { border-color: #667eea; color: #667eea; }
-      .mode-btn.active {
-        background: #667eea;
-        border-color: #667eea;
-        color: #fff;
-      }
-
-      /* Card */
-      .card {
-        background: #fff;
-        border-radius: 1rem;
-        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-        padding: 1.8rem 2rem;
-        margin-bottom: 1.5rem;
-      }
-      .card h3 {
-        font-size: 1rem;
-        font-weight: 700;
-        color: #4a5568;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        margin-bottom: 1.2rem;
-        padding-bottom: 0.6rem;
-        border-bottom: 2px solid #e2e8f0;
-      }
-
-      /* Fields */
-      .field { margin-bottom: 1.1rem; }
-      .field label {
-        display: block;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #4a5568;
-        margin-bottom: 0.35rem;
-      }
-      .field input[type="text"],
-      .field input[type="number"],
-      .field input[type="file"],
-      .field textarea {
-        width: 100%;
-        padding: 0.6rem 0.9rem;
-        border: 1.5px solid #cbd5e0;
-        border-radius: 0.5rem;
-        font-size: 0.95rem;
-        color: #2d3748;
-        background: #f7fafc;
-        transition: border-color 0.15s;
-        outline: none;
-      }
-      .field input:focus, .field textarea:focus {
-        border-color: #667eea;
-        background: #fff;
-      }
-      .field input[type="file"] { padding: 0.45rem 0.9rem; }
-
-      /* Submit */
-      .submit-btn {
-        width: 100%;
-        padding: 0.8rem;
-        background: linear-gradient(135deg, #667eea, #764ba2);
-        color: #fff;
-        border: none;
-        border-radius: 0.6rem;
-        font-size: 1rem;
-        font-weight: 700;
-        cursor: pointer;
-        margin-top: 0.5rem;
-        transition: opacity 0.18s;
-      }
-      .submit-btn:hover { opacity: 0.9; }
-      .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
-      /* Spinner */
-      .spinner-wrap {
-        display: none;
-        text-align: center;
-        padding: 1.5rem;
-        color: #667eea;
-        font-weight: 600;
-      }
-      .spinner {
-        display: inline-block;
-        width: 22px; height: 22px;
-        border: 3px solid #e2e8f0;
-        border-top-color: #667eea;
-        border-radius: 50%;
-        animation: spin 0.7s linear infinite;
-        vertical-align: middle;
-        margin-right: 0.5rem;
-      }
-      @keyframes spin { to { transform: rotate(360deg); } }
-
-      /* Results */
-      .results-section { margin-top: 0.5rem; }
-      .results-section h2 {
-        font-size: 1.2rem;
-        font-weight: 700;
-        color: #2d3748;
-        margin-bottom: 1rem;
-      }
-      .result-raw {
-        background: #1a202c;
-        color: #e2e8f0;
-        border-radius: 0.7rem;
-        padding: 1.2rem 1.4rem;
-        font-family: 'Courier New', monospace;
-        font-size: 0.85rem;
-        line-height: 1.65;
-        white-space: pre-wrap;
-        word-break: break-word;
-        max-height: 600px;
-        overflow-y: auto;
-      }
-
-      /* Section visibility */
-      .form-section { display: none; }
-      .form-section.visible { display: block; }
-
-      .hint {
-        text-align: center;
-        color: #a0aec0;
-        font-size: 0.9rem;
-        padding: 2rem 0 1rem;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="container">
-      <header>
-        <h1>🔍 Job Suggest</h1>
-        <p>Scrape job listings and get AI-powered recommendations tailored to your resume</p>
-      </header>
-
-      <form method="post" enctype="multipart/form-data" id="mainForm">
-        {% csrf_token %}
-        <!-- Hidden field carries the selected action on submit -->
-        <input type="hidden" name="action" id="actionInput" value="" />
-
-        <!-- Mode Tabs -->
-        <div class="mode-tabs">
-          <button type="button" class="mode-btn" data-mode="scrape" onclick="setMode('scrape')">
-            🗄️ Scrape &amp; Save
-          </button>
-          <button type="button" class="mode-btn" data-mode="both" onclick="setMode('both')">
-            ⚡ Scrape &amp; Suggest
-          </button>
-          <button type="button" class="mode-btn" data-mode="suggest" onclick="setMode('suggest')">
-            🤖 Suggest Only
-          </button>
-        </div>
-
-        <p class="hint" id="hintText">Select a mode above to get started</p>
-
-        <!-- SCRAPE SECTION -->
-        <div id="scrapeSection" class="form-section">
-          <div class="card">
-            <h3>🌐 Scraping Options</h3>
-            <div class="field">
-              <label>Search Keyword</label>
-              <input type="text" name="key" placeholder="e.g. Python Developer" value="{{ request.POST.key }}" />
-            </div>
-            <div class="field">
-              <label>Location</label>
-              <input type="text" name="loc" placeholder="e.g. India" value="{{ request.POST.loc }}" />
-            </div>
-            <div class="field">
-              <label>Pages to Scrape</label>
-              <input type="number" name="pgs" placeholder="2" min="1" max="10" value="{{ request.POST.pgs }}" />
-            </div>
-          </div>
-        </div>
-
-        <!-- SUGGEST SECTION -->
-        <div id="suggestSection" class="form-section">
-          <div class="card">
-            <h3>📄 Resume &amp; Preferences</h3>
-            <div class="field">
-              <label>Attach Resume (PDF)</label>
-              <input type="file" name="resume" accept=".pdf" />
-            </div>
-            <div class="field">
-              <label>Additional Query / Preferences <span style="font-weight:400;color:#a0aec0">(optional)</span></label>
-              <input type="text" name="query" placeholder="e.g. Prefer remote roles in data science" value="{{ request.POST.query }}" />
-            </div>
-          </div>
-        </div>
-
-        <!-- SUBMIT BUTTON -->
-        <div id="submitWrap" style="display:none;">
-          <button type="submit" class="submit-btn" id="submitBtn" onclick="showSpinner()">
-            Run
-          </button>
-        </div>
-      </form>
-
-      <div class="spinner-wrap" id="spinnerWrap">
-        <span class="spinner"></span> Processing… this may take a minute
+      <div class="fields" id="scrape-fields">
+        <h3>Job search</h3>
+        <label for="key">Keyword</label>
+        <input id="key" name="key" type="text" placeholder="e.g. Python Developer" value="{{ keyword|default:'' }}">
+        <label for="loc">Location</label>
+        <input id="loc" name="loc" type="text" placeholder="e.g. India" value="{{ location|default:'' }}">
+        <label for="pgs">Pages per site (1–10)</label>
+        <input id="pgs" name="pgs" type="number" min="1" max="10" value="{{ pages|default:'2' }}">
       </div>
 
-      <!-- ERROR -->
-      {% if error %}
-      <div class="card" style="border-left: 4px solid #fc8181;">
-        <h2 style="color:#c53030;">⚠️ Error</h2>
-        <p style="margin-top:0.5rem;color:#742a2a;">{{ error }}</p>
+      <div class="fields" id="resume-fields">
+        <h3>Resume and preferences</h3>
+        <label for="resume">Resume (PDF, max 10 MB)</label>
+        <input id="resume" name="resume" type="file" accept="application/pdf,.pdf">
+        <label for="query">Additional preferences (optional)</label>
+        <input id="query" name="query" type="text" placeholder="e.g. Remote roles in Chennai" value="{{ query|default:'' }}">
       </div>
-      {% endif %}
+      <button class="submit" id="submit" type="submit" hidden>Run</button>
+    </section>
+  </form>
 
-      <!-- RESULTS -->
-      {% if result %}
-      <div class="card results-section">
-        <h2>✨ AI Job Suggestions</h2>
-        <div class="result-raw">{{ result }}</div>
-      </div>
-      {% endif %}
-    </div>
+  {% if error %}<div class="notice error"><strong>Something went wrong</strong><br>{{ error }}</div>{% endif %}
+  {% if result %}<section class="notice result"><strong>Result</strong><pre>{{ result }}</pre></section>{% endif %}
+</main>
+<script>
+  const actionInput = document.getElementById('action');
+  const scrapeFields = document.getElementById('scrape-fields');
+  const resumeFields = document.getElementById('resume-fields');
+  const submit = document.getElementById('submit');
+  const hint = document.getElementById('hint');
+  const buttons = document.querySelectorAll('.mode');
+  const labels = { scrape: 'Start scraping', both: 'Scrape and get suggestions', suggest: 'Get suggestions' };
 
-    <script>
-      let currentMode = "{{ request.POST.action }}";
-
-      function setMode(mode) {
-        currentMode = mode;
-        document.getElementById('actionInput').value = mode;
-
-        // Toggle tab highlight
-        document.querySelectorAll('.mode-btn').forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.mode === mode);
-        });
-
-        // Hide all sections
-        document.getElementById('scrapeSection').classList.remove('visible');
-        document.getElementById('suggestSection').classList.remove('visible');
-        document.getElementById('hintText').style.display = 'none';
-
-        // Show relevant sections
-        if (mode === 'scrape') {
-          document.getElementById('scrapeSection').classList.add('visible');
-          document.getElementById('submitBtn').textContent = '🗄️ Start Scraping';
-        } else if (mode === 'suggest') {
-          document.getElementById('suggestSection').classList.add('visible');
-          document.getElementById('submitBtn').textContent = '🤖 Get Suggestions';
-        } else if (mode === 'both') {
-          document.getElementById('scrapeSection').classList.add('visible');
-          document.getElementById('suggestSection').classList.add('visible');
-          document.getElementById('submitBtn').textContent = '⚡ Scrape &amp; Suggest';
-        }
-        document.getElementById('submitWrap').style.display = 'block';
-      }
-
-      function showSpinner() {
-        if (!document.getElementById('actionInput').value) return;
-        document.getElementById('submitBtn').disabled = true;
-        document.getElementById('spinnerWrap').style.display = 'block';
-      }
-
-      // Restore mode on page reload after POST
-      const savedMode = "{{ request.POST.action }}";
-      if (savedMode) setMode(savedMode);
-    </script>
-  </body>
+  function selectMode(mode) {
+    actionInput.value = mode;
+    buttons.forEach(button => button.classList.toggle('active', button.dataset.mode === mode));
+    scrapeFields.classList.toggle('visible', mode === 'scrape' || mode === 'both');
+    resumeFields.classList.toggle('visible', mode === 'suggest' || mode === 'both');
+    submit.hidden = false;
+    submit.textContent = labels[mode];
+    hint.hidden = true;
+  }
+  buttons.forEach(button => button.addEventListener('click', () => selectMode(button.dataset.mode)));
+  if (actionInput.value) selectMode(actionInput.value);
+  document.getElementById('job-form').addEventListener('submit', () => {
+    submit.disabled = true;
+    submit.textContent = 'Working… please wait';
+  });
+</script>
+</body>
 </html>

@@ -1,49 +1,45 @@
+"""Application service for the Django job recommendation interface."""
 import os
+from functools import cached_property
+
 import psycopg
 from dotenv import load_dotenv
 from sentence_transformers import SentenceTransformer
 
+from ..backend.Database import create_table
+from ..backend.main import EMBEDDING_MODEL, run_scraper, run_suggest
+
 load_dotenv()
 
-from ..backend.Database import create_table
-from ..backend.main import run_scraper, run_suggest
 
-
-class job_suggest:
+class JobSuggestService:
     def __init__(self):
-        self.conn=psycopg.connect(
+        self.conn = psycopg.connect(
             host=os.getenv("HOST"),
             user=os.getenv("USER"),
             password=os.getenv("PASSWORD"),
-            port=os.getenv("PORT"),
-            dbname=os.getenv("DB_NAME")
+            port=os.getenv("PORT", "5432"),
+            dbname=os.getenv("DB_NAME"),
+            connect_timeout=10,
         )
-        self.cursor = self.conn.cursor()
+        self.model = SentenceTransformer(EMBEDDING_MODEL)
+        with self.conn.cursor() as cursor:
+            create_table(self.conn, cursor)
 
-        self.model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
-        create_table(conn=self.conn, cursor=self.cursor)
+    def scrape(self, keyword="", location="", pages=2):
+        with self.conn.cursor() as cursor:
+            return run_scraper(self.conn, cursor, self.model, keyword, location, pages)
 
-    def scrape(self,keyword,location,pgs):
-        return run_scraper(
-            conn=self.conn,
-            cursor=self.cursor,
-            model=self.model,
-            key=keyword,
-            loc=location,
-            pgs=pgs
-        )
-    
-    def suggest(self,resume_file,query):
-        return run_suggest(
-            conn=self.conn,
-            cursor=self.cursor,
-            model=self.model,
-            resume_path=resume_file,
-            query=query
-        )
-    
-    def scrape_and_suggest(self,keyword,location,pgs,resume_file,query):
-        self.scrape(keyword,location,pgs)
-        return self.suggest(resume_file,query)
-    
-    
+    def suggest(self, resume_file, query=""):
+        with self.conn.cursor() as cursor:
+            return run_suggest(self.conn, cursor, self.model, resume_file, query)
+
+    def scrape_and_suggest(self, keyword, location, pages, resume_file, query=""):
+        scrape_message = self.scrape(keyword, location, pages)
+        if scrape_message.startswith("No supported"):
+            return scrape_message + "\nNo new jobs were saved, so recommendations use existing database records."
+        return self.suggest(resume_file, query)
+
+    def close(self):
+        if not self.conn.closed:
+            self.conn.close()
