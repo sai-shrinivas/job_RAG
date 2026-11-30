@@ -34,7 +34,7 @@
 <main>
   <header>
     <h1>Job Suggest</h1>
-    <p>Find relevant job listings and get recommendations based on your resume.</p>
+    <p>Search LinkedIn job listings and get recommendations based on your resume.</p>
   </header>
 
   <form method="post" enctype="multipart/form-data" id="job-form">
@@ -50,12 +50,12 @@
       <p class="muted" id="hint">Select one option to show the required fields.</p>
 
       <div class="fields" id="scrape-fields">
-        <h3>Job search</h3>
+        <h3>LinkedIn job search</h3>
         <label for="key">Keyword</label>
         <input id="key" name="key" type="text" placeholder="e.g. Python Developer" value="{{ keyword|default:'' }}">
         <label for="loc">Location</label>
         <input id="loc" name="loc" type="text" placeholder="e.g. India" value="{{ location|default:'' }}">
-        <label for="pgs">Pages per site (1–10)</label>
+        <label for="pgs">LinkedIn pages (1–10)</label>
         <input id="pgs" name="pgs" type="number" min="1" max="10" value="{{ pages|default:'2' }}">
       </div>
 
@@ -80,7 +80,7 @@
   const submit = document.getElementById('submit');
   const hint = document.getElementById('hint');
   const buttons = document.querySelectorAll('.mode');
-  const labels = { scrape: 'Start scraping', both: 'Scrape and get suggestions', suggest: 'Get suggestions' };
+  const labels = { scrape: 'Start LinkedIn scraping', both: 'Scrape LinkedIn and get suggestions', suggest: 'Get suggestions' };
 
   function selectMode(mode) {
     actionInput.value = mode;
